@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Choose a window to show</title>
+<style>
+body{margin:0;background:#0e1014;color:#e8eaf0;font:13px -apple-system,sans-serif;padding:18px}
+h1{font-size:15px;margin:0 0 4px}p{color:#8b93a7;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.s{background:#161920;border:2px solid #2a2f3a;border-radius:9px;padding:8px;cursor:pointer}
+.s:hover{border-color:#ff3b3b}
+.s img,.s .ph{width:100%;aspect-ratio:16/10;object-fit:contain;background:#000;border-radius:5px;display:block}
+.s div.n{margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h2{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:#8b93a7;margin:18px 0 8px}
+</style></head><body>
+<h1>Choose the window to show on the prompter</h1>
+<p>Pick the PowerPoint slideshow window (start it with Slide Show → Set Up Slide Show → Browsed by an individual (window)).</p>
+<div id="w"></div>
+<script>
+picker.list().then(list => {
+  const w = document.getElementById('w');
+  const sec = (title, items) => {
+    if (!items.length) return;
+    const h = document.createElement('h2'); h.textContent = title; w.appendChild(h);
+    const g = document.createElement('div'); g.className = 'grid'; w.appendChild(g);
+    items.forEach(s => {
+      const d = document.createElement('div'); d.className = 's';
+      const im = s.thumb ? Object.assign(document.createElement('img'), { src: s.thumb }) : Object.assign(document.createElement('div'), { className: 'ph' });
+      const n = document.createElement('div'); n.className = 'n'; n.textContent = s.name;
+      d.append(im, n); d.onclick = () => picker.choose(s.id); g.appendChild(d);
+    });
+  };
+  sec('Windows', list.filter(s => !s.screen));
+  sec('Whole screens', list.filter(s => s.screen));
+  if (!list.length) w.textContent = 'No windows found. Check Screen Recording permission for Prompter in System Settings.';
+});
+</script></body></html>

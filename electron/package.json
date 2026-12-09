@@ -1,0 +1,9 @@
+{
+  "name": "prompter",
+  "productName": "Prompter",
+  "version": "1.0.0",
+  "description": "Teleprompter with slides, live PowerPoint and controller support",
+  "main": "main.js",
+  "author": "Brandon",
+  "license": "UNLICENSED"
+}

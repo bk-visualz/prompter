@@ -1,0 +1,7 @@
+node_modules/
+build/
+dist/
+electron/prompter.html
+tests/out/
+.DS_Store
+__pycache__/

@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompter</title>
+<style>
+:root{--bg:#0e1014;--panel:#161920;--panel2:#1c2029;--line:#2a2f3a;--text:#e8eaf0;--muted:#8b93a7;--red:#ff3b3b;--blue:#4da3ff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:#232834;border:1px solid var(--line);border-radius:7px;padding:6px 10px;cursor:pointer;white-space:nowrap}
+button:hover{background:#2c3242}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.app{display:grid;grid-template-rows:auto 1fr;height:100vh}
+.top{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.brand{font-weight:700;letter-spacing:.08em;margin-right:6px;display:flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;background:#555}
+.dot.live{background:var(--red);box-shadow:0 0 8px var(--red)}
+.sep{width:1px;height:24px;background:var(--line);margin:0 4px}
+.spd{min-width:44px;text-align:center;font-variant-numeric:tabular-nums;font-weight:600}
+.status{color:var(--muted);margin-left:auto;font-size:12px;display:flex;align-items:center;gap:8px}
+.status button{padding:3px 8px;font-size:12px}
+.main{display:grid;grid-template-columns:280px 1fr 400px;min-height:0}
+.col{min-height:0;overflow:auto;border-right:1px solid var(--line)}
+.col:last-child{border-right:0}
+.colhead{display:flex;gap:6px;align-items:center;padding:10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:1}
+.colhead h3{margin:0;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);flex:1}
+.colhead{flex-wrap:wrap}.colhead h3{flex-basis:100%}.colhead button{flex:1;padding:6px 4px}
+.item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #1d212a;cursor:pointer;position:relative}
+.item:hover{background:#151922}
+.item.sel{background:#1b2232}
+.item.live::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--red)}
+.item .n{color:var(--muted);width:20px;font-variant-numeric:tabular-nums}
+.item .ico{width:34px;height:22px;display:grid;place-items:center;background:#222733;border-radius:4px;color:var(--muted);font-size:10px;font-weight:700;flex:none}
+.item .ico.ppt{background:#4a2617;color:#ffb38a}
+.item .ico.live{background:#4a1717;color:#ff8a8a}
+.pad{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:12px}
+.pad .dot{width:7px;height:7px}
+.pad.on{color:#7dffb0}.pad.on .dot{background:#7dffb0}
+.livebox{flex:1;min-height:0;background:#000;border-radius:7px;position:relative;overflow:hidden}
+.livebox canvas{width:100%;height:100%;display:block}
+.steps{margin:0;padding-left:18px;color:var(--muted);line-height:1.7}
+.steps b{color:var(--text)}
+.editor .form{grid-template-columns:110px 1fr 50px}
+.item .thumb{width:34px;height:22px;object-fit:cover;border-radius:4px;background:#000;flex:none}
+.item .ttl{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .acts{display:none;gap:2px}
+.item:hover .acts,.item.sel .acts{display:flex}
+.item .acts button{padding:2px 6px;font-size:11px}
+.drop{margin:10px;padding:14px;border:1.5px dashed var(--line);border-radius:8px;color:var(--muted);font-size:12px;text-align:center;line-height:1.5}
+.drop b{color:var(--text)}
+.editor{display:flex;flex-direction:column;height:100%;padding:12px;gap:10px}
+.editor .row{display:flex;gap:8px;align-items:center}
+.editor input.title{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-weight:600}
+.editor textarea{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:12px;font-size:16px;line-height:1.5;resize:none}
+.editor .slidebig{flex:1;min-height:0;object-fit:contain;background:#000;border-radius:7px;width:100%}
+.editor .ppbox{flex:1;min-height:0;position:relative;background:#000;border-radius:7px;overflow:hidden}
+.hint{color:var(--muted);font-size:12px}
+.side{padding:12px;display:flex;flex-direction:column;gap:12px}
+.pvwrap{background:#000;border:1px solid var(--line);border-radius:8px;overflow:hidden;position:relative;width:100%;aspect-ratio:4/3}
+.pvlabel{position:absolute;top:6px;left:8px;font-size:10px;letter-spacing:.1em;color:#999;z-index:2;text-transform:uppercase;pointer-events:none}
+.form{display:grid;grid-template-columns:110px 1fr 40px;gap:8px 10px;align-items:center}
+.form label{color:var(--muted)}
+.form .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.form select{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:4px}
+.toggles{display:flex;gap:6px;flex-wrap:wrap}
+.keys{color:var(--muted);font-size:12px;line-height:1.7}
+kbd{background:#232834;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:11px;color:var(--text)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:50}
+.modal .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;width:420px;max-width:90vw}
+.modal h4{margin:0 0 6px;font-size:15px}
+.modal p{margin:0 0 16px;color:var(--muted)}
+.modal .btns{display:flex;gap:8px;flex-wrap:wrap}
+.modal .btns button{flex:1;padding:10px}
+.busy{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;z-index:60;font-size:15px}
+/* prompter view (shared by preview + display window) */
+.view{position:relative;overflow:hidden;background:#000}
+.view .stage{position:absolute;overflow:hidden;transform-origin:50% 50%}
+.view .content{position:absolute;left:0;right:0;top:0;will-change:transform;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;font-weight:600}
+.view .text{white-space:pre-wrap;word-wrap:break-word}
+.view .note{opacity:.55;font-weight:400;font-style:italic}
+.view .cue{position:absolute;left:0;right:0;height:0;border-top:2px solid rgba(255,59,59,.45);pointer-events:none}
+.view .cue::before,.view .cue::after{content:"";position:absolute;top:-11px;border:10px solid transparent}
+.view .cue::before{left:0;border-left:16px solid var(--red)}
+.view .cue::after{right:0;border-right:16px solid var(--red)}
+.view.slide-mode .content{padding:0!important;bottom:0;transform:none!important}
+.view .slide{width:100%;height:100%;object-fit:contain;display:block}
+.view .empty{color:#555;font-size:.5em;text-align:center}
+.view .livemsg{position:absolute;inset:0;display:grid;place-items:center;color:#666;font:500 16px -apple-system,sans-serif;text-align:center;padding:20px}
+.pphost{position:absolute;inset:0;overflow:hidden;font-weight:normal;text-transform:none;line-height:normal;text-align:left;color:#000}
+.pphost .pptx-preview-wrapper{overflow:hidden!important;background:transparent!important}
+/* display window */
+body.talent{background:#000;overflow:hidden}
+body.talent .view{position:fixed;inset:0}
+body.talent.idle{cursor:none}
+.thint{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:rgba(30,30,30,.85);color:#ddd;padding:8px 14px;border-radius:8px;font-size:13px;z-index:5;transition:opacity .6s}
+.thint.hide{opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<!--LIBS-->
+<script>
+"use strict";
+const IS_TALENT = location.hash === '#talent';
+const uid = () => Math.random().toString(36).slice(2, 10);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const S = {
+  blocks: [], decks: {}, current: 0, edit: 0, pos: 0, playing: false,
+  settings: { font: 6, lh: 1.35, margin: 8, cueAt: 0.3, mirror: false, flip: false, rotate: 0, cue: true, speed: 3, align: 'left', color: '#ffffff', caps: false }
+};
+
+/* ---------- bundled libraries (inlined so everything works offline) ---------- */
+const libURLs = {};
+function b64ToBytes(b64) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+function libURL(id) {
+  if (!libURLs[id]) libURLs[id] = URL.createObjectURL(new Blob([b64ToBytes(document.getElementById('lib-' + id).textContent.trim())], { type: 'text/javascript' }));
+  return libURLs[id];
+}
+const libLoads = {};
+function loadLib(id, globalName) {
+  if (window[globalName]) return Promise.resolve(window[globalName]);
+  if (!libLoads[id]) libLoads[id] = new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = libURL(id);
+    s.onload = () => res(window[globalName]); s.onerror = () => rej(new Error('Could not load ' + id));
+    document.head.appendChild(s);
+  });
+  return libLoads[id];
+}
+async function getPdfjs() { const p = await loadLib('pdf', 'pdfjsLib'); p.GlobalWorkerOptions.workerSrc = libURL('pdfworker'); return p; }
+
+/* ---------- messaging: BroadcastChannel + window.postMessage (no network needed) ---------- */
+let chan = null; try { chan = new BroadcastChannel('prompter.v1'); } catch (e) {}
+let popup = null;
+const seen = [];
+function send(m) {
+  m.id = uid();
+  try { chan && chan.postMessage(m); } catch (e) {}
+  const w = IS_TALENT ? window.opener : popup;
+  try { if (w && !w.closed) w.postMessage(Object.assign({ __p: 1 }, m), '*'); } catch (e) {}
+}
+function onMsg(m) {
+  if (!m || !m.t || seen.includes(m.id)) return;
+  seen.push(m.id); if (seen.length > 200) seen.shift();
+  (IS_TALENT ? talentMsg : controlMsg)(m);
+}
+if (chan) chan.onmessage = e => onMsg(e.data);
+window.addEventListener('message', e => { if (e.data && e.data.__p) onMsg(e.data); });
+
+/* ---------- PowerPoint rendering ---------- */
+const deckBufs = {};
+function deckBuf(id) { if (!deckBufs[id]) deckBufs[id] = b64ToBytes(S.decks[id].b64).buffer; return deckBufs[id]; }
+function deckSize(d) { return { w: 960, h: Math.round(960 * d.h / d.w) }; }
+async function pptxInto(host, deckId, index) {
+  const d = S.decks[deckId]; if (!d) return;
+  await loadLib('pptx', 'pptxPreview');
+  let pp = host.__pp;
+  if (!pp || pp.deck !== deckId) {
+    host.innerHTML = '';
+    const el = document.createElement('div'); host.appendChild(el);
+    const sz = deckSize(d);
+    const viewer = pptxPreview.init(el, { width: sz.w, height: sz.h, mode: 'slide' });
+    pp = host.__pp = { deck: deckId, el, viewer, ready: viewer.load(deckBuf(deckId).slice(0)) };
+  }
+  await pp.ready;
+  if (host.__want !== deckId + ':' + index) return; // a newer render replaced this one
+  pp.viewer.renderSingleSlide(index);
+  fitPptx(host);
+}
+function fitPptx(host) {
+  const pp = host.__pp; if (!pp || !S.decks[pp.deck]) return;
+  const sz = deckSize(S.decks[pp.deck]), W = host.clientWidth, H = host.clientHeight;
+  const s = Math.min(W / sz.w, H / sz.h) || 1;
+  Object.assign(pp.el.style, { position: 'absolute', left: (W - sz.w * s) / 2 + 'px', top: (H - sz.h * s) / 2 + 'px', width: sz.w + 'px', height: sz.h + 'px', transform: `scale(${s})`, transformOrigin: '0 0' });
+}
+function showPptx(host, b) { host.__want = b.deck + ':' + b.index; pptxInto(host, b.deck, b.index).catch(e => console.error(e)); }
+
+/* ---------- shared prompter view ---------- */
+function fillText(el, text) {
+  el.innerHTML = '';
+  const re = /\[[^\]\n]*\]/g; let last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) el.appendChild(document.createTextNode(text.slice(last, m.index)));
+    const s = document.createElement('span'); s.className = 'note'; s.textContent = m[0]; el.appendChild(s);
+    last = re.lastIndex;
+  }
+  el.appendChild(document.createTextNode(text.slice(last)));
+}
+function makeView(root, readable) {
+  root.classList.add('view');
+  root.innerHTML = '<div class="stage"><div class="content"></div><div class="cue"></div></div>';
+  const v = { root, readable, stage: root.querySelector('.stage'), content: root.querySelector('.content'), cue: root.querySelector('.cue'), key: null, text: null, w: 1, h: 1, pphost: document.createElement('div') };
+  v.pphost.className = 'pphost';
+  v.livecanvas = document.createElement('canvas'); v.livecanvas.className = 'slide';
+  v.livemsg = document.createElement('div'); v.livemsg.className = 'livemsg';
+  new ResizeObserver(() => layout(v)).observe(root);
+  return v;
+}
+function layout(v) {
+  const s = S.settings, W0 = v.root.clientWidth || 1, H0 = v.root.clientHeight || 1;
+  const r = v.readable ? 0 : ((+s.rotate % 360) + 360) % 360, swap = r === 90 || r === 270;
+  const w = swap ? H0 : W0, h = swap ? W0 : H0; v.w = w; v.h = h;
+  const st = v.stage.style;
+  st.width = w + 'px'; st.height = h + 'px'; st.left = (W0 - w) / 2 + 'px'; st.top = (H0 - h) / 2 + 'px';
+  st.transform = v.readable ? 'none' : `rotate(${r}deg) scale(${s.mirror ? -1 : 1},${s.flip ? -1 : 1})`;
+  const c = v.content.style;
+  c.fontSize = (s.font / 100 * w) + 'px'; c.lineHeight = s.lh; c.color = s.color; c.textAlign = s.align;
+  c.textTransform = s.caps ? 'uppercase' : 'none';
+  c.paddingLeft = c.paddingRight = s.margin + '%';
+  c.paddingTop = (s.cueAt * h) + 'px'; c.paddingBottom = h + 'px';
+  v.cue.style.top = (s.cueAt * h) + 'px';
+  render(v); position(v); fitPptx(v.pphost);
+  if (IS_TALENT) send({ t: 'aspect', a: w / h });
+}
+function blockKey(b) {
+  if (!b) return '';
+  if (b.type === 'script') return b.id + '|s|' + b.text;
+  if (b.type === 'slide') return b.id + '|i|' + b.src.length;
+  if (b.type === 'live') return b.id + '|l';
+  return b.id + '|p|' + b.deck + ':' + b.index;
+}
+function render(v) {
+  const b = S.blocks[S.current];
+  const isScript = !b || b.type === 'script';
+  v.cue.style.display = (S.settings.cue && b && isScript) ? 'block' : 'none';
+  v.root.classList.toggle('slide-mode', !!b && !isScript);
+  const key = blockKey(b);
+  if (key === v.key) return;
+  v.key = key; v.content.innerHTML = ''; v.text = null;
+  if (!b) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'Nothing in the rundown'; v.content.appendChild(d); }
+  else if (b.type === 'script') { const d = document.createElement('div'); d.className = 'text'; fillText(d, b.text || ''); v.content.appendChild(d); v.text = d; }
+  else if (b.type === 'slide') { const img = new Image(); img.className = 'slide'; img.src = b.src; v.content.appendChild(img); }
+  else if (b.type === 'live') { v.content.append(v.livecanvas, v.livemsg); v.hasFrame = false; v.livemsg.textContent = 'Waiting for the PowerPoint window…'; v.livemsg.style.display = ''; clearCanvas(v.livecanvas); }
+  else { v.content.appendChild(v.pphost); showPptx(v.pphost, b); }
+}
+function clearCanvas(cv) { const c = cv.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, cv.width, cv.height); }
+function drawFrame(cv, bmp, msgEl) {
+  const dpr = window.devicePixelRatio || 1, W = Math.max(1, Math.round(cv.clientWidth * dpr)), H = Math.max(1, Math.round(cv.clientHeight * dpr));
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const c = cv.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  const s = Math.min(W / bmp.width, H / bmp.height), w = bmp.width * s, h = bmp.height * s;
+  c.drawImage(bmp, (W - w) / 2, (H - h) / 2, w, h);
+  if (msgEl) msgEl.style.display = 'none';
+}
+function position(v) {
+  const b = S.blocks[S.current];
+  v.content.style.transform = (b && b.type === 'script') ? `translateY(${-S.pos * v.w}px)` : 'none';
+}
+
+/* ======================= DISPLAY WINDOW ======================= */
+let tv = null;
+function talentInit() {
+  document.title = 'Prompter — Display';
+  document.body.className = 'talent';
+  const root = document.createElement('div'); document.body.appendChild(root);
+  tv = makeView(root, false);
+  const hint = document.createElement('div'); hint.className = 'thint';
+  hint.textContent = 'Drag this window to the iPad · press F (or double-click) for fullscreen';
+  document.body.appendChild(hint);
+  setTimeout(() => hint.classList.add('hide'), 6000);
+  let got = false, idleT;
+  const hello = () => { if (!got) { send({ t: 'hello' }); setTimeout(hello, 1000); } };
+  window.__gotFull = () => { got = true; };
+  hello();
+  const fs = () => { const d = document.documentElement; if (!document.fullscreenElement) (d.requestFullscreen || d.webkitRequestFullscreen).call(d); else document.exitFullscreen(); };
+  document.addEventListener('dblclick', fs);
+  document.addEventListener('mousemove', () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 2000); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'f' || e.key === 'F') { fs(); return; }
+    if (KEYS.includes(e.key)) { e.preventDefault(); send({ t: 'key', key: e.key, shift: e.shiftKey }); }
+  });
+  document.addEventListener('wheel', e => { e.preventDefault(); send({ t: 'nudge', d: e.deltaY / tv.w }); }, { passive: false });
+  // live frames from the control window
+  window.addEventListener('message', e => {
+    if (!e.data || !e.data.__f) return;
+    const b = S.blocks[S.current];
+    if (b && b.type === 'live') drawFrame(tv.livecanvas, e.data.bmp, tv.livemsg);
+    e.data.bmp.close && e.data.bmp.close();
+    try { e.source.postMessage({ __fa: 1 }, '*'); } catch (err) {}
+  });
+  // This window sits on the iPad and is never hidden, so it drives the control window's clock.
+  // That keeps scrolling, the controller and live capture running even when PowerPoint covers Chrome on the Mac.
+  const beat = () => { try { window.opener && !window.opener.closed && window.opener.postMessage({ __hb: 1 }, '*'); } catch (e) {} requestAnimationFrame(beat); };
+  requestAnimationFrame(beat);
+  const fstate = () => send({ t: 'tfocus', v: document.hasFocus() });
+  window.addEventListener('focus', fstate); window.addEventListener('blur', fstate); setInterval(fstate, 2000);
+  const padLoop = () => {
+    if (document.hasFocus()) { const p = getPad(); if (p) send({ t: 'pad', b: p.b, y: p.y }); }
+    requestAnimationFrame(padLoop);
+  };
+  requestAnimationFrame(padLoop);
+}
+function talentMsg(m) {
+  if (m.t === 'full') { window.__gotFull && window.__gotFull(); S.blocks = m.blocks; S.decks = m.decks || {}; S.current = m.current; S.settings = m.settings; S.pos = m.pos; tv.key = null; layout(tv); }
+  else if (m.t === 'pos') { S.pos = m.pos; if (m.current !== S.current) { S.current = m.current; render(tv); } position(tv); }
+  else if (m.t === 'settings') { S.settings = m.settings; layout(tv); }
+  else if (m.t === 'block') { S.blocks[m.i] = m.block; if (m.i === S.current) { render(tv); position(tv); } }
+  else if (m.t === 'livestop') { tv.livemsg.style.display = ''; clearCanvas(tv.livecanvas); }
+}
+
+/* ---------- PS4 / gamepad ---------- */
+function getPad() {
+  const pads = navigator.getGamepads ? [...navigator.getGamepads()] : [];
+  const p = pads.find(x => x && x.connected && x.buttons.length >= 16);
+  if (!p) return null;
+  return { id: p.id, b: p.buttons.map(x => x.pressed), y: p.axes[1] || 0 };
+}
+
+/* ======================= CONTROL WINDOW ======================= */
+const KEYS = [' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'r', 'R'];
+let pv = null;
+const $ = s => document.querySelector(s);
+
+/* --- storage (IndexedDB, so big decks and PDFs fit) --- */
+const idb = {
+  db: null,
+  open() { return this.db ? Promise.resolve(this.db) : new Promise((res, rej) => { const r = indexedDB.open('prompter', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(this.db = r.result); r.onerror = () => rej(r.error); }); },
+  get(k) { return this.open().then(db => new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); })); },
+  set(k, v) { return this.open().then(db => new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); })); }
+};
+function defaults() {
+  return [{ id: uid(), type: 'script', title: 'Welcome', text: 'Welcome to your own prompter.\n\nClick "Open prompter window", drag that window onto the iPad, then press F on it to go fullscreen.\n\nDrop in a Word doc, a PDF, a PowerPoint, images or a text file. Scripts get reformatted for the prompter automatically.\n\n[Anything in square brackets shows as a dimmed note — handy for cues like this.]\n\nSpace plays and pauses. Up and down arrows change speed. Left and right arrows (or Page Up / Page Down from a pedal) jump between blocks.' }];
+}
+async function load() {
+  let d = null;
+  try { d = await idb.get('rundown'); } catch (e) {}
+  if (!d) { try { d = JSON.parse(localStorage.getItem('prompter.v1')); } catch (e) {} }
+  if (d && d.blocks) { S.blocks = d.blocks; S.decks = d.decks || {}; Object.assign(S.settings, d.settings || {}); gcDecks(); }
+  else S.blocks = defaults();
+}
+function gcDecks() { const used = new Set(S.blocks.filter(b => b.type === 'pptx').map(b => b.deck)); for (const k in S.decks) if (!used.has(k)) delete S.decks[k]; }
+let saveT;
+function save() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    idb.set('rundown', { blocks: S.blocks, decks: S.decks, settings: S.settings }).then(() => status('Autosaved'))
+      .catch(() => status('Couldn’t autosave — use Save to keep this rundown'));
+  }, 400);
+}
+let statusT;
+function status(t, action) {
+  const el = $('#status'); el.innerHTML = ''; el.append(document.createTextNode(t));
+  if (action) { const b = document.createElement('button'); b.textContent = action.label; b.onclick = () => { action.fn(); el.innerHTML = ''; }; el.append(b); }
+  clearTimeout(statusT); statusT = setTimeout(() => el.innerHTML = '', action ? 8000 : 3500);
+}
+let busyEl = null;
+function busy(t) { if (!t) { busyEl && busyEl.remove(); busyEl = null; return; } if (!busyEl) { busyEl = document.createElement('div'); busyEl.className = 'busy'; document.body.appendChild(busyEl); } busyEl.textContent = t; }
+
+function sendFull() { send({ t: 'full', blocks: S.blocks, decks: S.decks, current: S.current, settings: S.settings, pos: S.pos }); }
+function sendPos() { send({ t: 'pos', pos: S.pos, current: S.current }); }
+function settingsChanged() { layout(pv); send({ t: 'settings', settings: S.settings }); syncForm(); save(); }
+function structureChanged() {
+  S.current = clamp(S.current, 0, Math.max(0, S.blocks.length - 1)); S.edit = clamp(S.edit, 0, Math.max(0, S.blocks.length - 1));
+  renderRundown(); renderEditor(); render(pv); position(pv); sendFull(); save();
+}
+function controlMsg(m) {
+  if (m.t === 'hello') sendFull();
+  else if (m.t === 'aspect') $('#pv').style.aspectRatio = String(m.a);
+  else if (m.t === 'key') handleKey(m.key, m.shift);
+  else if (m.t === 'nudge') nudge(m.d);
+  else if (m.t === 'tfocus') talentFocused = m.v;
+  else if (m.t === 'pad' && talentFocused) { padSeen = performance.now(); setPadUI(true); processPad(m.b, m.y, padDt()); }
+}
+
+function curIsScript() { const b = S.blocks[S.current]; return b && b.type === 'script'; }
+function maxPos() { return pv.text ? pv.text.offsetHeight / pv.w : 0; }
+function setPlaying(p) { S.playing = p && curIsScript(); $('#play').textContent = S.playing ? '❚❚ Pause' : '▶ Play'; $('#play').classList.toggle('on', S.playing); $('#livedot').classList.toggle('live', S.playing); }
+function cue(i) { if (i < 0 || i >= S.blocks.length) return; S.current = i; S.edit = i; S.pos = 0; setPlaying(false); render(pv); position(pv); sendPos(); renderRundown(); renderEditor(); scrollToItem(i); }
+function nudge(d) { if (!curIsScript()) return; S.pos = clamp(S.pos + d, 0, maxPos()); position(pv); sendPos(); }
+function setSpeed(v) { S.settings.speed = Math.round(clamp(v, 0.5, 20) * 2) / 2; $('#spd').textContent = S.settings.speed.toFixed(1); send({ t: 'settings', settings: S.settings }); save(); }
+function handleKey(k, shift) {
+  switch (k) {
+    case ' ': setPlaying(!S.playing); break;
+    case 'ArrowUp': shift ? nudge(-0.05) : setSpeed(S.settings.speed + 0.5); break;
+    case 'ArrowDown': shift ? nudge(0.05) : setSpeed(S.settings.speed - 0.5); break;
+    case 'ArrowRight': case 'PageDown': cue(S.current + 1); break;
+    case 'ArrowLeft': case 'PageUp': cue(S.current - 1); break;
+    case 'Home': case 'r': case 'R': S.pos = 0; position(pv); sendPos(); break;
+  }
+}
+/* --- main clock: runs from this window's animation frames AND the display window's heartbeat,
+       so it keeps going when this window is hidden behind PowerPoint --- */
+let lastStep = performance.now(), talentFocused = false, padSeen = 0, lastPadT = performance.now();
+function step() {
+  const now = performance.now(), dt = (now - lastStep) / 1000;
+  if (dt < 0.012) return;
+  lastStep = now;
+  const d = Math.min(0.1, dt);
+  if (!talentFocused) { const p = getPad(); if (p) { padSeen = now; processPad(p.b, p.y, padDt()); } }
+  setPadUI(now - padSeen < 1500);
+  let moved = false;
+  if (S.playing) {
+    S.pos += S.settings.speed * 0.012 * d;
+    const m = maxPos();
+    if (S.pos >= m) { S.pos = m; setPlaying(false); }
+    moved = true;
+  }
+  if (stickV) { if (curIsScript()) { S.pos = clamp(S.pos + stickV * d, 0, maxPos()); moved = true; } }
+  if (moved) { position(pv); sendPos(); }
+  pumpCapture(now);
+}
+function loop() { step(); requestAnimationFrame(loop); }
+function padDt() { const n = performance.now(), d = Math.min(0.1, (n - lastPadT) / 1000); lastPadT = n; return d; }
+
+/* --- PS4 controller (standard mapping) --- */
+// 0 ✕  1 ○  2 □  3 △  4 L1  5 R1  6 L2  7 R2  8 Share  9 Options  12 ↑  13 ↓  14 ←  15 →
+let padPrev = [], stickV = 0, padUIState = null;
+function processPad(b, y, dt) {
+  const edge = i => b[i] && !padPrev[i];
+  if (edge(0)) handleKey(' ');
+  if (edge(5)) handleKey('PageDown');
+  if (edge(4)) handleKey('PageUp');
+  if (edge(15)) handleKey('PageDown');
+  if (edge(14)) handleKey('PageUp');
+  if (edge(12)) handleKey('ArrowUp');
+  if (edge(13)) handleKey('ArrowDown');
+  if (edge(3)) handleKey('Home');
+  if (edge(1)) setPlaying(false);
+  padPrev = b.slice();
+  const dz = 0.15, a = Math.abs(y);
+  stickV = a < dz ? 0 : Math.sign(y) * Math.pow((a - dz) / (1 - dz), 2) * 0.9; // up to ~0.9 screen-widths/sec
+}
+function setPadUI(on) { if (padUIState === on) return; padUIState = on; const el = $('#pad'); if (el) { el.classList.toggle('on', on); el.lastChild.textContent = on ? 'Controller' : 'No controller'; } if (!on) stickV = 0; }
+
+/* --- Live window capture (PowerPoint slideshow etc.) --- */
+const cap = { stream: null, video: null, awaiting: false, lastSend: 0, lastDraw: 0 };
+async function startCapture() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) return status('This browser can’t capture windows — use Chrome');
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30, cursor: 'never' }, audio: false, selfBrowserSurface: 'exclude', surfaceSwitching: 'include' });
+    stopCapture(true);
+    cap.stream = stream;
+    if (!cap.video) { cap.video = document.createElement('video'); cap.video.muted = true; cap.video.playsInline = true; cap.video.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none'; document.body.appendChild(cap.video); }
+    cap.video.srcObject = stream; await cap.video.play().catch(() => {});
+    stream.getVideoTracks()[0].addEventListener('ended', () => stopCapture());
+    cap.awaiting = false; renderEditor(); status('Capturing — the iPad shows it whenever a Live block is on');
+  } catch (e) { if (e && e.name !== 'NotAllowedError') status('Couldn’t start capture: ' + (e.message || e.name)); else status('Capture cancelled (or Chrome needs Screen Recording permission in System Settings)'); }
+}
+function stopCapture(quiet) {
+  if (cap.stream) cap.stream.getTracks().forEach(t => t.stop());
+  cap.stream = null; if (cap.video) cap.video.srcObject = null;
+  pv.hasFrame = false; if (pv.livemsg) { pv.livemsg.style.display = ''; clearCanvas(pv.livecanvas); }
+  send({ t: 'livestop' });
+  if (!quiet) { renderEditor(); status('Capture stopped'); }
+}
+async function pumpCapture(now) {
+  const cur = S.blocks[S.current], ed = S.blocks[S.edit];
+  const b = cur && cur.type === 'live' ? cur : ed && ed.type === 'live' ? ed : null;
+  if (!cap.stream || !b || cap.video.readyState < 2 || !cap.video.videoWidth) return;
+  if (now - cap.lastSend < 33 || (cap.awaiting && now - cap.lastSend < 300) || cap.busy) return;
+  cap.busy = true; cap.lastSend = now;
+  try {
+    const vw = cap.video.videoWidth, vh = cap.video.videoHeight;
+    const t = clamp((b.trimTop || 0) / 100, 0, 0.3), sy = Math.round(vh * t), sh = vh - sy;
+    const sc = Math.min(1, 1920 / vw);
+    const bmp = await createImageBitmap(cap.video, 0, sy, vw, sh, { resizeWidth: Math.round(vw * sc), resizeHeight: Math.round(sh * sc) });
+    if (b === cur) drawFrame(pv.livecanvas, bmp, pv.livemsg);
+    const eb = document.querySelector('#editorLive'); if (eb) drawFrame(eb, bmp);
+    if (b === cur && popup && !popup.closed) { cap.awaiting = true; popup.postMessage({ __f: 1, bmp }, '*', [bmp]); } else bmp.close();
+  } catch (e) { console.error(e); }
+  cap.busy = false;
+}
+window.addEventListener('message', e => {
+  if (!e.data) return;
+  if (e.data.__hb) { if (!popup || popup.closed) popup = e.source; step(); }
+  else if (e.data.__fa) cap.awaiting = false;
+});
+
+/* --- rundown --- */
+function blockTitle(b) {
+  if (b.title) return b.title;
+  if (b.type === 'script') return (b.text || '').trim().split('\n')[0].slice(0, 60) || 'Untitled script';
+  if (b.type === 'live') return 'Live window';
+  return 'Slide';
+}
+function scrollToItem(i) { const el = document.querySelectorAll('#list .item')[i]; el && el.scrollIntoView({ block: 'nearest' }); }
+function renderRundown() {
+  const list = $('#list'); list.innerHTML = '';
+  S.blocks.forEach((b, i) => {
+    const el = document.createElement('div');
+    el.className = 'item' + (i === S.edit ? ' sel' : '') + (i === S.current ? ' live' : '');
+    const ico = b.type === 'slide' ? '<img class="thumb">' : b.type === 'pptx' ? '<span class="ico ppt">PPT</span>' : b.type === 'live' ? '<span class="ico live">LIVE</span>' : '<span class="ico">TXT</span>';
+    el.innerHTML = `<span class="n">${i + 1}</span>${ico}<span class="ttl"></span><span class="acts"><button data-a="live" title="Put on prompter">▶</button><button data-a="up" title="Move up">↑</button><button data-a="down" title="Move down">↓</button><button data-a="del" title="Delete">✕</button></span>`;
+    if (b.type === 'slide') el.querySelector('.thumb').src = b.src;
+    el.querySelector('.ttl').textContent = blockTitle(b);
+    el.addEventListener('click', e => {
+      const btn = e.target.closest('button'); const a = btn && btn.dataset.a;
+      if (a) e.stopPropagation();
+      if (a === 'live') return cue(i);
+      if (a === 'up') return move(i, i - 1);
+      if (a === 'down') return move(i, i + 1);
+      if (a === 'del') return del(i);
+      S.edit = i; renderRundown(); renderEditor();
+    });
+    el.addEventListener('dblclick', e => { if (!e.target.closest('button')) cue(i); });
+    list.appendChild(el);
+  });
+}
+function move(i, j) {
+  if (j < 0 || j >= S.blocks.length) return;
+  [S.blocks[i], S.blocks[j]] = [S.blocks[j], S.blocks[i]];
+  const sw = x => x === i ? j : x === j ? i : x; S.current = sw(S.current); S.edit = sw(S.edit);
+  structureChanged();
+}
+function del(i) {
+  const [b] = S.blocks.splice(i, 1);
+  const wasLive = S.current === i;
+  if (S.current > i) S.current--; if (S.edit > i) S.edit--;
+  if (wasLive) { S.pos = 0; setPlaying(false); }
+  structureChanged();
+  status('Deleted “' + blockTitle(b) + '”', { label: 'Undo', fn: () => { S.blocks.splice(i, 0, b); if (S.current >= i && !wasLive) S.current++; if (wasLive) S.current = i; S.edit = i; structureChanged(); } });
+}
+function insertBlocks(bs, atEnd) {
+  if (!bs.length) return;
+  const at = atEnd || !S.blocks.length ? S.blocks.length : S.edit + 1;
+  S.blocks.splice(at, 0, ...bs);
+  if (S.blocks.length > bs.length && S.current >= at) S.current += bs.length;
+  S.edit = at; structureChanged(); scrollToItem(at);
+}
+
+/* --- editor --- */
+let blockT;
+function renderEditor() {
+  const ed = $('#editor'); ed.innerHTML = '';
+  const b = S.blocks[S.edit];
+  if (!b) { ed.innerHTML = '<div class="hint">Add a script, or drop in a Word doc, PDF, PowerPoint or images.</div>'; return; }
+  const row = document.createElement('div'); row.className = 'row';
+  const title = document.createElement('input'); title.className = 'title'; title.placeholder = b.type === 'script' ? 'Block title (optional)' : 'Slide title'; title.value = b.title || '';
+  title.addEventListener('input', () => { b.title = title.value; renderRundown(); pushBlock(); });
+  row.appendChild(title); ed.appendChild(row);
+  if (b.type === 'script') {
+    const ta = document.createElement('textarea'); ta.value = b.text || ''; ta.placeholder = 'Type or paste the script…';
+    ta.addEventListener('input', () => { b.text = ta.value; if (!b.title) renderRundown(); if (S.edit === S.current) { render(pv); position(pv); } pushBlock(); });
+    const tidy = document.createElement('button'); tidy.textContent = 'Clean up'; tidy.title = 'Re-join broken lines into paragraphs';
+    tidy.onclick = () => { b.text = tidyText(b.text); ta.value = b.text; if (S.edit === S.current) { render(pv); position(pv); } pushBlock(); };
+    const split = document.createElement('button'); split.textContent = 'Split at cursor'; split.title = 'Cut this block into two at the text cursor';
+    split.onclick = () => {
+      const p = ta.selectionStart, a = b.text.slice(0, p).trimEnd(), c = b.text.slice(p).trimStart();
+      if (!a || !c) return status('Put the cursor where you want to split');
+      b.text = a; const nb = { id: uid(), type: 'script', title: '', text: c };
+      S.blocks.splice(S.edit + 1, 0, nb); if (S.current > S.edit) S.current++; structureChanged();
+    };
+    row.append(tidy, split);
+    ed.appendChild(ta);
+  } else if (b.type === 'live') {
+    const btns = document.createElement('div'); btns.className = 'row';
+    const go = document.createElement('button'); go.className = 'primary'; go.textContent = cap.stream ? 'Pick a different window…' : 'Pick window to show…'; go.onclick = startCapture;
+    btns.appendChild(go);
+    if (cap.stream) { const st = document.createElement('button'); st.textContent = 'Stop capture'; st.onclick = () => stopCapture(); btns.appendChild(st); }
+    ed.appendChild(btns);
+    const box = document.createElement('div'); box.className = 'livebox'; const cv = document.createElement('canvas'); cv.id = 'editorLive'; box.appendChild(cv); ed.appendChild(box);
+    const f = document.createElement('div'); f.className = 'form';
+    f.innerHTML = '<label>Trim top</label><input type="range" min="0" max="15" step="0.5"><span class="v"></span>';
+    const r = f.querySelector('input'), vEl = f.querySelector('.v'); r.value = b.trimTop || 0; vEl.textContent = (b.trimTop || 0) + '%';
+    r.oninput = () => { b.trimTop = +r.value; vEl.textContent = b.trimTop + '%'; save(); };
+    ed.appendChild(f);
+    const how = document.createElement('ol'); how.className = 'steps';
+    how.innerHTML = '<li>In PowerPoint: <b>Slide Show → Set Up Slide Show → Browsed by an individual (window)</b>, then play the slideshow. It runs in its own window with all animations.</li><li>Click <b>Pick window to show…</b> and choose the PowerPoint slideshow window. (First time, macOS asks to allow Chrome under Screen Recording.)</li><li>Put this block on the prompter. The talent’s clicker drives PowerPoint; you drive the prompter with the controller.</li><li>Use <b>Trim top</b> if the window’s title bar shows.</li>';
+    ed.appendChild(how);
+  } else if (b.type === 'slide') {
+    const img = document.createElement('img'); img.className = 'slidebig'; img.src = b.src; ed.appendChild(img);
+  } else {
+    const box = document.createElement('div'); box.className = 'ppbox'; const host = document.createElement('div'); host.className = 'pphost'; box.appendChild(host); ed.appendChild(box);
+    new ResizeObserver(() => fitPptx(host)).observe(box);
+    showPptx(host, b);
+  }
+  const h = document.createElement('div'); h.className = 'hint';
+  h.textContent = S.edit === S.current ? '● This block is on the prompter now.' : 'Double-click a block (or ▶) to put it on the prompter.';
+  if (b.type === 'pptx') h.textContent += ' PowerPoint is rendered directly — if a slide looks off, export the deck as PDF and import that instead for an exact match.';
+  ed.appendChild(h);
+}
+function pushBlock() { const i = S.edit; clearTimeout(blockT); blockT = setTimeout(() => { send({ t: 'block', i, block: S.blocks[i] }); save(); }, 120); }
+
+/* --- text formatting for the prompter --- */
+function tidyText(t) {
+  t = (t || '').replace(/\r\n?/g, '\n').replace(/ /g, ' ').replace(/[ \t]+/g, ' ');
+  const paras = t.split(/\n\s*\n/).map(p => {
+    const lines = p.split('\n').map(l => l.trim()).filter(Boolean);
+    let out = '';
+    for (const l of lines) {
+      if (!out) out = l;
+      else if (/[A-Za-z]-$/.test(out) && /^[a-z]/.test(l)) out = out.slice(0, -1) + l;
+      else out += ' ' + l;
+    }
+    return out;
+  }).filter(p => p && !/^(page\s*)?\d+(\s*(of|\/)\s*\d+)?$/i.test(p));
+  return paras.join('\n\n');
+}
+async function pdfToText(buf) {
+  const pdfjs = await getPdfjs();
+  const doc = await pdfjs.getDocument({ data: buf }).promise;
+  const paras = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    busy('Reading page ' + p + ' of ' + doc.numPages + '…');
+    const page = await doc.getPage(p), vp = page.getViewport({ scale: 1 });
+    const tc = await page.getTextContent();
+    const lines = [];
+    for (const it of tc.items) {
+      if (!it.str || !it.str.trim()) { if (it.str && lines.length) lines[lines.length - 1].sp = true; continue; }
+      const x = it.transform[4], y = it.transform[5], size = Math.hypot(it.transform[2], it.transform[3]) || 10;
+      let ln = lines.find(l => Math.abs(l.y - y) < size * 0.4);
+      if (!ln) { ln = { y, size, parts: [] }; lines.push(ln); }
+      ln.parts.push({ x, w: it.width, s: it.str, size });
+    }
+    lines.sort((a, b) => b.y - a.y);
+    const textLines = lines.map(l => {
+      l.parts.sort((a, b) => a.x - b.x);
+      let s = '', end = null;
+      for (const pt of l.parts) {
+        if (end !== null && pt.x - end > pt.size * 0.15 && !s.endsWith(' ') && !pt.s.startsWith(' ')) s += ' ';
+        s += pt.s; end = pt.x + pt.w;
+      }
+      return { y: l.y, size: l.size, s: s.replace(/\s+/g, ' ').trim() };
+    }).filter(l => l.s);
+    // drop running headers/footers that are just page numbers
+    const body = textLines.filter((l, i) => !((i === 0 || i === textLines.length - 1) && /^(page\s*)?\d+(\s*(of|\/)\s*\d+)?$/i.test(l.s)) && !(l.y < vp.height * 0.06 && /^\d+$/.test(l.s)));
+    const gaps = []; for (let i = 1; i < body.length; i++) gaps.push(body[i - 1].y - body[i].y);
+    const med = gaps.length ? [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)] : 0;
+    let cur = [];
+    body.forEach((l, i) => {
+      if (i > 0 && med > 0 && (body[i - 1].y - l.y) > med * 1.45) { paras.push(cur.join('\n')); cur = []; }
+      cur.push(l.s);
+    });
+    if (cur.length) paras.push(cur.join('\n'));
+  }
+  busy();
+  // a paragraph that ends mid-sentence at a page break continues on the next page
+  const merged = [];
+  for (const p of paras) { if (merged.length && !/[.!?:"”’)\]]$/.test(merged[merged.length - 1].trim()) && /^[a-z]/.test(p.trim())) merged[merged.length - 1] += '\n' + p; else merged.push(p); }
+  return tidyText(merged.join('\n\n'));
+}
+async function pdfToSlides(buf, name) {
+  const pdfjs = await getPdfjs();
+  const doc = await pdfjs.getDocument({ data: buf }).promise, out = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    busy('Rendering page ' + p + ' of ' + doc.numPages + '…');
+    const page = await doc.getPage(p), vp1 = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: Math.min(4, 1920 / Math.max(vp1.width, vp1.height)) });
+    const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    out.push({ id: uid(), type: 'slide', title: name + ' — ' + p, src: cv.toDataURL('image/jpeg', 0.88) });
+  }
+  busy(); return out;
+}
+async function pdfLooksLikeSlides(buf) {
+  const pdfjs = await getPdfjs(); const doc = await pdfjs.getDocument({ data: buf.slice(0) }).promise;
+  const vp = (await doc.getPage(1)).getViewport({ scale: 1 }); return vp.width > vp.height;
+}
+async function docxToBlocks(buf, name) {
+  const mammoth = await loadLib('mammoth', 'mammoth');
+  const res = await mammoth.convertToHtml({ arrayBuffer: buf });
+  const dom = new DOMParser().parseFromString(res.value, 'text/html');
+  const blocks = []; let cur = null;
+  const push = () => { if (cur && cur.paras.length) blocks.push({ id: uid(), type: 'script', title: cur.title, text: cur.paras.join('\n\n') }); };
+  const walk = node => {
+    for (const el of node.children) {
+      const tag = el.tagName.toLowerCase();
+      if (/^h[1-3]$/.test(tag)) { push(); cur = { title: el.textContent.trim(), paras: [] }; }
+      else if (tag === 'ul' || tag === 'ol' || tag === 'table' || tag === 'tbody' || tag === 'tr') walk(el);
+      else { const t = el.textContent.replace(/\s+/g, ' ').trim(); if (t) { cur = cur || { title: name, paras: [] }; cur.paras.push(t); } }
+    }
+  };
+  walk(dom.body); push();
+  return blocks;
+}
+async function pptxToBlocks(buf, name) {
+  await loadLib('pptx', 'pptxPreview');
+  const tmp = document.createElement('div'); tmp.style.cssText = 'position:fixed;left:-99999px;top:0;width:960px;height:540px'; document.body.appendChild(tmp);
+  try {
+    const viewer = pptxPreview.init(tmp, { width: 960, height: 540, mode: 'slide' });
+    const pres = await viewer.load(buf.slice(0));
+    const count = viewer.slideCount;
+    if (!count) throw new Error('No slides found');
+    const id = uid();
+    let bin = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    S.decks[id] = { name, b64: btoa(bin), w: pres.width || 960, h: pres.height || 540 };
+    return Array.from({ length: count }, (_, i) => ({ id: uid(), type: 'pptx', deck: id, index: i, title: name + ' — ' + (i + 1) }));
+  } finally { tmp.remove(); }
+}
+function askChoice(title, msg, options) {
+  return new Promise(res => {
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = '<div class="box"><h4></h4><p></p><div class="btns"></div></div>';
+    m.querySelector('h4').textContent = title; m.querySelector('p').textContent = msg;
+    options.forEach(o => { const b = document.createElement('button'); b.textContent = o.label; if (o.primary) b.className = 'primary'; b.onclick = () => { m.remove(); res(o.value); }; m.querySelector('.btns').appendChild(b); });
+    m.addEventListener('click', e => { if (e.target === m) { m.remove(); res(null); } });
+    document.body.appendChild(m);
+  });
+}
+const readBuf = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsArrayBuffer(f); });
+const readText = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsText(f); });
+const readURL = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+
+async function importFiles(files) {
+  files = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const json = files.find(f => /\.json$/i.test(f.name)); if (json) return openRundown(json);
+  const out = [];
+  for (const f of files) {
+    const name = f.name.replace(/\.[^.]+$/, ''), ext = (f.name.split('.').pop() || '').toLowerCase();
+    try {
+      if (f.type.startsWith('image/')) out.push({ id: uid(), type: 'slide', title: name, src: await readURL(f) });
+      else if (ext === 'txt' || ext === 'md') out.push({ id: uid(), type: 'script', title: name, text: tidyText(await readText(f)) });
+      else if (ext === 'docx') { busy('Reading ' + f.name + '…'); out.push(...await docxToBlocks(await readBuf(f), name)); busy(); }
+      else if (ext === 'pdf') {
+        const buf = await readBuf(f); busy('Opening ' + f.name + '…');
+        const wide = await pdfLooksLikeSlides(buf); busy();
+        const mode = await askChoice('Import “' + f.name + '”', 'Bring this PDF in as a script (text reformatted for the prompter) or as slides (each page shown full screen)?',
+          [{ label: 'As script', value: 'script', primary: !wide }, { label: 'As slides', value: 'slides', primary: wide }]);
+        if (mode === 'script') { const text = await pdfToText(buf.slice(0)); if (text.trim()) out.push({ id: uid(), type: 'script', title: name, text }); else status('No text found in that PDF — it may be scanned. Try “As slides”.'); }
+        else if (mode === 'slides') out.push(...await pdfToSlides(buf.slice(0), name));
+      }
+      else if (ext === 'pptx') { busy('Loading ' + f.name + '…'); out.push(...await pptxToBlocks(await readBuf(f), name)); busy(); }
+      else if (ext === 'doc' || ext === 'ppt' || ext === 'key' || ext === 'pages') status('“' + f.name + '” is an older/Apple format — save it as .docx, .pptx or PDF first');
+      else status('Can’t import “' + f.name + '”');
+    } catch (e) { console.error(e); busy(); status('Couldn’t read “' + f.name + '”'); }
+  }
+  if (out.length) { insertBlocks(out, true); status('Added ' + out.length + ' block' + (out.length > 1 ? 's' : '')); }
+}
+
+function addScript() { insertBlocks([{ id: uid(), type: 'script', title: '', text: '' }]); setTimeout(() => { const ta = $('#editor textarea'); ta && ta.focus(); }, 0); }
+function saveRundown() {
+  gcDecks();
+  const blob = new Blob([JSON.stringify({ app: 'prompter', v: 2, blocks: S.blocks, decks: S.decks, settings: S.settings })], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'rundown-' + new Date().toISOString().slice(0, 10) + '.prompter.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function openRundown(f) {
+  try {
+    const d = JSON.parse(await readText(f)); if (!d.blocks) throw 0;
+    S.blocks = d.blocks; S.decks = d.decks || {}; Object.assign(S.settings, d.settings || {});
+    S.current = 0; S.edit = 0; S.pos = 0; setPlaying(false); pv.key = null; layout(pv); syncForm(); structureChanged(); status('Opened ' + f.name);
+  } catch (e) { status('That file isn’t a prompter rundown'); }
+}
+function openTalent() {
+  popup = window.open(location.href.split('#')[0] + '#talent', 'prompter_display', 'popup,width=1024,height=768');
+  if (!popup) status('Popup blocked — allow popups for this page, then try again');
+  else setTimeout(sendFull, 600);
+}
+
+const FIELDS = [
+  ['font', 'Text size', 2, 16, 0.25, v => v.toFixed(1)],
+  ['lh', 'Line spacing', 1, 2.2, 0.05, v => v.toFixed(2)],
+  ['margin', 'Side margins', 0, 30, 1, v => v + '%'],
+  ['cueAt', 'Cue position', 0.05, 0.7, 0.01, v => Math.round(v * 100) + '%'],
+];
+function syncForm() {
+  FIELDS.forEach(([k, , , , , fmt]) => { $('#f_' + k).value = S.settings[k]; $('#v_' + k).textContent = fmt(+S.settings[k]); });
+  ['mirror', 'flip', 'cue', 'caps'].forEach(k => $('#' + k).classList.toggle('on', !!S.settings[k]));
+  $('#rotate').value = S.settings.rotate; $('#align').value = S.settings.align; $('#color').value = S.settings.color;
+  $('#spd').textContent = S.settings.speed.toFixed(1);
+}
+
+async function controlInit() {
+  await load();
+  document.body.insertAdjacentHTML('beforeend', `
+<div class="app">
+  <div class="top">
+    <div class="brand"><span class="dot" id="livedot"></span>PROMPTER</div>
+    <button class="primary" id="openT">Open prompter window</button>
+    <span class="sep"></span>
+    <button id="prev" title="Previous block (←)">⏮</button>
+    <button id="play" style="min-width:90px">▶ Play</button>
+    <button id="next" title="Next block (→)">⏭</button>
+    <button id="home" title="Back to top (R)">⤒ Top</button>
+    <span class="sep"></span>
+    <span class="hint">Speed</span><button id="sdn">–</button><span class="spd" id="spd">3.0</span><button id="sup">+</button>
+    <span class="status" id="status"></span>
+    <span class="pad" id="pad" title="PS4 / game controller — press any button once to wake it"><span class="dot"></span><span>No controller</span></span>
+    <button id="openF">Open…</button><button id="saveF">Save</button>
+  </div>
+  <div class="main">
+    <div class="col">
+      <div class="colhead"><h3>Rundown</h3><button id="addS">+ Script</button><button id="addF">+ Import</button><button id="addL" title="Show a live window, like a PowerPoint slideshow with animations">+ Live</button></div>
+      <div id="list"></div>
+      <div class="drop">Drop files anywhere, or <b>+ Import</b><br>Word (.docx) · PDF · PowerPoint (.pptx)<br>images · .txt</div>
+    </div>
+    <div class="col"><div class="editor" id="editor"></div></div>
+    <div class="col side">
+      <div class="pvwrap" id="pv"><div class="pvlabel">Preview (readable)</div><div id="pvInner" style="width:100%;height:100%"></div></div>
+      <div class="form" id="form"></div>
+      <div class="toggles">
+        <button id="mirror">⇋ Mirror</button><button id="flip">⇵ Flip</button><button id="cue">Cue arrows</button><button id="caps">ALL CAPS</button>
+      </div>
+      <div class="form">
+        <label>Rotate</label><select id="rotate"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select><span></span>
+        <label>Align</label><select id="align"><option value="left">Left</option><option value="center">Center</option></select><span></span>
+        <label>Text colour</label><select id="color"><option value="#ffffff">White</option><option value="#ffe14d">Yellow</option><option value="#7dffb0">Green</option></select><span></span>
+      </div>
+      <div class="keys">
+        <kbd>Space</kbd> play / pause · <kbd>↑</kbd><kbd>↓</kbd> speed · <kbd>Shift</kbd>+<kbd>↑</kbd><kbd>↓</kbd> nudge<br>
+        <kbd>←</kbd><kbd>→</kbd> or <kbd>PgUp</kbd><kbd>PgDn</kbd> prev / next block · <kbd>R</kbd> top<br>
+        <b style="color:var(--text)">PS4:</b> left stick scrolls · ✕ play/pause · ○ stop · R1/L1 or D-pad ←→ next/prev · D-pad ↑↓ speed · △ top<br>
+        Keys work in either window, so a pedal or clicker can drive it. Scroll wheel on the preview nudges. <span style="opacity:.8">[Square brackets]</span> in a script show as dimmed notes.
+      </div>
+    </div>
+  </div>
+</div>
+<input type="file" id="fIn" accept=".docx,.pdf,.pptx,.txt,.md,image/*" multiple hidden>
+<input type="file" id="fJson" accept=".json,application/json" hidden>`);
+  pv = makeView($('#pvInner'), true);
+
+  const form = $('#form');
+  FIELDS.forEach(([k, label, min, max, step]) => {
+    form.insertAdjacentHTML('beforeend', `<label for="f_${k}">${label}</label><input type="range" id="f_${k}" min="${min}" max="${max}" step="${step}"><span class="v" id="v_${k}"></span>`);
+    $('#f_' + k).addEventListener('input', e => { S.settings[k] = +e.target.value; settingsChanged(); });
+  });
+  ['mirror', 'flip', 'cue', 'caps'].forEach(k => $('#' + k).onclick = () => { S.settings[k] = !S.settings[k]; settingsChanged(); });
+  $('#rotate').onchange = e => { S.settings.rotate = +e.target.value; settingsChanged(); };
+  $('#align').onchange = e => { S.settings.align = e.target.value; settingsChanged(); };
+  $('#color').onchange = e => { S.settings.color = e.target.value; settingsChanged(); };
+  $('#openT').onclick = openTalent;
+  $('#play').onclick = () => setPlaying(!S.playing);
+  $('#prev').onclick = () => cue(S.current - 1);
+  $('#next').onclick = () => cue(S.current + 1);
+  $('#home').onclick = () => handleKey('Home');
+  $('#sup').onclick = () => setSpeed(S.settings.speed + 0.5);
+  $('#sdn').onclick = () => setSpeed(S.settings.speed - 0.5);
+  $('#addS').onclick = addScript;
+  $('#addF').onclick = () => $('#fIn').click();
+  $('#addL').onclick = () => insertBlocks([{ id: uid(), type: 'live', title: 'PowerPoint (live)', trimTop: 0 }]);
+  window.addEventListener('gamepadconnected', () => status('Controller connected'));
+  $('#fIn').onchange = e => { importFiles(e.target.files); e.target.value = ''; };
+  $('#saveF').onclick = saveRundown;
+  $('#openF').onclick = () => $('#fJson').click();
+  $('#fJson').onchange = e => { e.target.files[0] && openRundown(e.target.files[0]); e.target.value = ''; };
+  $('#pv').addEventListener('wheel', e => { e.preventDefault(); nudge(e.deltaY / pv.w); }, { passive: false });
+  document.addEventListener('dragover', e => e.preventDefault());
+  document.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) importFiles(e.dataTransfer.files); });
+  document.addEventListener('keydown', e => {
+    const tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'textarea' || tag === 'input' || tag === 'select' || document.querySelector('.modal')) return;
+    if (KEYS.includes(e.key)) { e.preventDefault(); handleKey(e.key, e.shiftKey); }
+  });
+
+  syncForm(); renderRundown(); renderEditor(); layout(pv);
+  sendFull();
+  requestAnimationFrame(loop);
+}
+
+IS_TALENT ? talentInit() : controlInit();
+</script>
+</body>
+</html>
