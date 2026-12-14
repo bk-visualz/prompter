@@ -55,7 +55,10 @@ version bump only run the tests.
   (macOS 15+), with `electron/picker.html` as the fallback.
 - **Gamepad** (standard mapping): **R2 = analog pedal forward, L2 = analog pedal back** (`pedalSpeed`,
   `buttons[6/7].value`), left stick = analog scroll (`stickSpeed`). Pedals and stick add together on top of autoscroll.
-  ✕ = play/pause, ○ = stop, R1/L1 or D-pad ←→ = next/prev block, D-pad ↑↓ = speed, △ = top.
+  **D-pad ↓/↑ = next/previous paragraph** (`paraNext`/`paraPrev` with eased `jumpTo`; past the last paragraph moves on
+  to the next block, and ↑ at the top goes back a block; on slides ↑/↓ simply change block). **D-pad →/← = faster/slower.**
+  **L1 = jump to start, R1 = jump to end.** ✕ = play/pause, ○ = stop. △/□ are free. Brandon chose this layout (Dec 2026).
+  Paragraph stops come from `paraStops()`: blank-line-separated paragraphs, measured with DOM Ranges in the preview.
 - **Adaptive triggers** (DualSense only): the Gamepad API can't drive trigger motors, so the control window opens
   the controller over **WebHID** (`hidInit`/`hidConnect`). Electron grants Sony HID devices without a chooser
   (`setupHID` in main.js). Output reports follow the Linux hid-playstation layout: USB report `0x02` (62 bytes),
@@ -64,7 +67,8 @@ version bump only run the tests.
   (multi-position feedback, 10 zones with strength 1–8, from Nielk1's trigger-effect work); `0x05` = off.
   Settings: Trigger feel Off/Light/Firm (`TRIGGER_FEELS`). Triggers reset to off when the app closes. Only one window polls at a time: the display
   polls while it has focus, otherwise the control does. The control ignores `pad` messages unless the display is focused.
-- **Keys** (also what clickers and pedals send): Space, ↑↓ speed, Shift+↑↓ nudge, ←→/PgUp/PgDn blocks, R/Home top.
+- **Keys** (also what clickers and pedals send): Space, ↑↓ speed, Shift+↑↓ nudge, ←→/PgUp/PgDn blocks, `[`/`]` paragraphs,
+  Home/R start, End end.
 - **Imports**: .docx via mammoth (h1–h3 start new blocks); PDF via pdf.js 3.x UMD (asks
   *script* vs *slides*; reflows lines and drops page numbers); .pptx via pptx-preview (approximate
   rendering, no animations); images; .txt/.md. `[square brackets]` render as dimmed cue notes.

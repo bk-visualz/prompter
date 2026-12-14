@@ -16,10 +16,10 @@ Grab **Prompter-mac.dmg** from the [latest release](https://github.com/bk-visual
 |---|---|
 | R2 / L2 | Analog pedal: scroll forward / back (press harder = faster) |
 | Left stick | Analog scroll |
+| D-pad ↓ / ↑ | Next / previous paragraph (moves on to the next block after the last one) |
+| D-pad → / ← | Autoscroll faster / slower |
+| L1 / R1 | Jump to start / end |
 | ✕ / ○ | Play-pause / stop |
-| R1 / L1, D-pad ← → | Next / previous block |
-| D-pad ↑ ↓ | Autoscroll speed |
-| △ | Back to top |
 
 On a DualSense the triggers push back like a pedal. Set **Trigger feel** (Off / Light / Firm) in the right panel.
 

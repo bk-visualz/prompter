@@ -311,7 +311,7 @@ function getPad() {
 }
 
 /* ======================= CONTROL WINDOW ======================= */
-const KEYS = [' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'r', 'R'];
+const KEYS = [' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', '[', ']', 'r', 'R'];
 let pv = null;
 const $ = s => document.querySelector(s);
 
@@ -369,7 +369,7 @@ function controlMsg(m) {
 function curIsScript() { const b = S.blocks[S.current]; return b && b.type === 'script'; }
 function maxPos() { return pv.text ? pv.text.offsetHeight / pv.w : 0; }
 function setPlaying(p) { S.playing = p && curIsScript(); $('#play').textContent = S.playing ? '❚❚ Pause' : '▶ Play'; $('#play').classList.toggle('on', S.playing); $('#livedot').classList.toggle('live', S.playing); }
-function cue(i) { if (i < 0 || i >= S.blocks.length) return; S.current = i; S.edit = i; S.pos = 0; setPlaying(false); render(pv); position(pv); sendPos(); renderRundown(); renderEditor(); scrollToItem(i); }
+function cue(i) { if (i < 0 || i >= S.blocks.length) return; jumpAnim = null; S.current = i; S.edit = i; S.pos = 0; setPlaying(false); render(pv); position(pv); sendPos(); renderRundown(); renderEditor(); scrollToItem(i); }
 function nudge(d) { if (!curIsScript()) return; S.pos = clamp(S.pos + d, 0, maxPos()); position(pv); sendPos(); }
 function setSpeed(v) { S.settings.speed = Math.round(clamp(v, 0.5, 20) * 2) / 2; $('#spd').textContent = S.settings.speed.toFixed(1); send({ t: 'settings', settings: S.settings }); save(); }
 function handleKey(k, shift) {
@@ -379,8 +379,55 @@ function handleKey(k, shift) {
     case 'ArrowDown': shift ? nudge(0.05) : setSpeed(S.settings.speed - 0.5); break;
     case 'ArrowRight': case 'PageDown': cue(S.current + 1); break;
     case 'ArrowLeft': case 'PageUp': cue(S.current - 1); break;
-    case 'Home': case 'r': case 'R': S.pos = 0; position(pv); sendPos(); break;
+    case 'Home': case 'r': case 'R': jumpTo(0); break;
+    case 'End': jumpTo(maxPos()); break;
+    case ']': paraNext(); break;
+    case '[': paraPrev(); break;
   }
+}
+
+/* --- paragraph navigation ---
+   Stops are the scroll positions (in stage widths, like S.pos) that put each paragraph's first line
+   on the cue line. Paragraphs are separated by a blank line. */
+let jumpAnim = null;
+function paraStops() {
+  const el = pv && pv.text; if (!el) return [];
+  const full = el.textContent, starts = [];
+  const first = full.search(/\S/); if (first < 0) return [];
+  starts.push(first);
+  const re = /\n[ \t]*\n\s*/g; let m;
+  while ((m = re.exec(full))) if (re.lastIndex < full.length) starts.push(re.lastIndex);
+  const nodes = [], walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n, acc = 0;
+  while ((n = walker.nextNode())) { nodes.push({ n, from: acc }); acc += n.length; }
+  const r = document.createRange(), tops = [];
+  for (const st of starts) {
+    const hit = nodes.find(x => st >= x.from && st < x.from + x.n.length); if (!hit) continue;
+    r.setStart(hit.n, st - hit.from); r.setEnd(hit.n, st - hit.from + 1);
+    const rect = r.getClientRects()[0] || r.getBoundingClientRect();
+    tops.push(rect.top);
+  }
+  if (!tops.length) return [];
+  const t0 = tops[0];
+  return [...new Set(tops.map(t => Math.round(((t - t0) / pv.w) * 1e4) / 1e4))].sort((a, b) => a - b);
+}
+function jumpTo(target) {
+  if (!curIsScript()) return;
+  target = clamp(target, 0, maxPos());
+  jumpAnim = { from: S.pos, to: target, t0: performance.now(), dur: Math.min(450, 180 + Math.abs(target - S.pos) * 300) };
+}
+function paraNext() {
+  if (!curIsScript()) return cue(S.current + 1);
+  const at = jumpAnim ? jumpAnim.to : S.pos;
+  const next = paraStops().find(v => v > at + 0.01);
+  if (next === undefined) return cue(S.current + 1); // past the last paragraph → next block
+  jumpTo(next);
+}
+function paraPrev() {
+  if (!curIsScript()) return cue(S.current - 1);
+  const at = jumpAnim ? jumpAnim.to : S.pos;
+  if (at <= 0.01) return cue(S.current - 1);           // already at the top → previous block
+  const before = paraStops().filter(v => v < at - 0.01);
+  jumpTo(before.length ? before[before.length - 1] : 0); // mid-paragraph → start of this paragraph
 }
 /* --- main clock: runs from this window's animation frames AND the display window's heartbeat,
        so it keeps going when this window is hidden behind PowerPoint --- */
@@ -393,7 +440,12 @@ function step() {
   if (!talentFocused) { const p = getPad(); if (p) { padSeen = now; setPadUI(true, p.id); processPad(p); } }
   if (now - padSeen >= 1500) setPadUI(false);
   let moved = false;
-  if (S.playing) {
+  if (jumpAnim && (stickV || pedalV)) jumpAnim = null;
+  if (jumpAnim) {
+    const k = Math.min(1, (now - jumpAnim.t0) / jumpAnim.dur), e = 1 - Math.pow(1 - k, 3);
+    S.pos = jumpAnim.from + (jumpAnim.to - jumpAnim.from) * e; moved = true;
+    if (k >= 1) jumpAnim = null;
+  } else if (S.playing) {
     S.pos += S.settings.speed * 0.012 * d;
     const m = maxPos();
     if (S.pos >= m) { S.pos = m; setPlaying(false); }
@@ -411,15 +463,14 @@ function loop() { step(); requestAnimationFrame(loop); }
 let padPrev = [], stickV = 0, pedalV = 0, padUIState = null, padName = '';
 function processPad(p) {
   const b = p.b, edge = i => b[i] && !padPrev[i];
-  if (edge(0)) handleKey(' ');
-  if (edge(5)) handleKey('PageDown');
-  if (edge(4)) handleKey('PageUp');
-  if (edge(15)) handleKey('PageDown');
-  if (edge(14)) handleKey('PageUp');
-  if (edge(12)) handleKey('ArrowUp');
-  if (edge(13)) handleKey('ArrowDown');
-  if (edge(3)) handleKey('Home');
-  if (edge(1)) setPlaying(false);
+  if (edge(0)) handleKey(' ');                       // ✕ play / pause
+  if (edge(1)) setPlaying(false);                    // ○ stop
+  if (edge(13)) paraNext();                          // D-pad ↓ next paragraph (then next block)
+  if (edge(12)) paraPrev();                          // D-pad ↑ previous paragraph (then previous block)
+  if (edge(15)) setSpeed(S.settings.speed + 0.5);    // D-pad → faster
+  if (edge(14)) setSpeed(S.settings.speed - 0.5);    // D-pad ← slower
+  if (edge(4)) handleKey('Home');                    // L1 jump to start
+  if (edge(5)) handleKey('End');                     // R1 jump to end
   padPrev = b.slice();
   stickV = stickSpeed(p.y);
   pedalV = pedalSpeed(p.r2) - pedalSpeed(p.l2); // R2 = forward/down, L2 = reverse/up
@@ -891,8 +942,8 @@ async function controlInit() {
       <div class="hint" id="hidStatus"></div>
       <div class="keys">
         <kbd>Space</kbd> play / pause · <kbd>↑</kbd><kbd>↓</kbd> speed · <kbd>Shift</kbd>+<kbd>↑</kbd><kbd>↓</kbd> nudge<br>
-        <kbd>←</kbd><kbd>→</kbd> or <kbd>PgUp</kbd><kbd>PgDn</kbd> prev / next block · <kbd>R</kbd> top<br>
-        <b style="color:var(--text)">PS4 / PS5:</b> R2 pedal forward · L2 pedal back · left stick scrolls · ✕ play/pause · ○ stop · R1/L1 or D-pad ←→ next/prev · D-pad ↑↓ speed · △ top<br>
+        <kbd>←</kbd><kbd>→</kbd> or <kbd>PgUp</kbd><kbd>PgDn</kbd> prev / next block · <kbd>[</kbd><kbd>]</kbd> prev / next paragraph · <kbd>Home</kbd> / <kbd>End</kbd> start / end<br>
+        <b style="color:var(--text)">PS4 / PS5:</b> R2 pedal forward · L2 pedal back · left stick scrolls · D-pad ↑↓ prev/next paragraph · D-pad ←→ slower/faster · L1 start · R1 end · ✕ play/pause · ○ stop<br>
         Keys work in either window, so a pedal or clicker can drive it. Scroll wheel on the preview nudges. <span style="opacity:.8">[Square brackets]</span> in a script show as dimmed notes.
       </div>
     </div>

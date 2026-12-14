@@ -44,11 +44,35 @@ async def main():
         await both(pg,tp,"__pad.b[0]=true"); await pg.wait_for_timeout(100); await both(pg,tp,"__pad.b[0]=false"); await pg.wait_for_timeout(400)
         print('playing', await pg.evaluate("S.playing"), 'padUI', await pg.text_content('#pad'))
         await both(pg,tp,"__pad.b[0]=true"); await pg.wait_for_timeout(100); await both(pg,tp,"__pad.b[0]=false"); await pg.wait_for_timeout(100)
-        # add live block, capture, R1 to it
+        # add live block after the script and start capture
         await pg.click('#addL'); await pg.wait_for_timeout(200)
         await pg.click('text=Pick window to show…'); await pg.wait_for_timeout(500)
-        await both(pg,tp,"__pad.b[5]=true"); await pg.wait_for_timeout(100); await both(pg,tp,"__pad.b[5]=false")
-        await pg.wait_for_timeout(1200)
+        await pg.evaluate("cue(0)"); await pg.wait_for_timeout(200)
+        async def tap(i):
+            await both(pg,tp,f"__pad.b[{i}]=true"); await pg.wait_for_timeout(80)
+            await both(pg,tp,f"__pad.b[{i}]=false"); await pg.wait_for_timeout(600)
+        stops = await pg.evaluate("paraStops()")
+        print('paragraph stops', stops)
+        assert len(stops) >= 4 and stops[0] == 0
+        # D-pad down walks paragraph by paragraph
+        seen = []
+        for _ in range(len(stops) - 1):
+            await tap(13); seen.append(round(await pg.evaluate("S.pos"), 4))
+        print('D-pad down positions', seen)
+        assert all(abs(a - b) < 0.002 for a, b in zip(seen, stops[1:])), 'D-pad down did not land on paragraphs'
+        # D-pad up goes back one paragraph
+        await tap(12); up = round(await pg.evaluate("S.pos"), 4); print('D-pad up ->', up)
+        assert abs(up - stops[-2]) < 0.002
+        # L1 start, R1 end
+        await tap(5); end = await pg.evaluate("[S.pos, maxPos()]"); print('R1 end', [round(x,3) for x in end])
+        assert abs(end[0] - end[1]) < 0.002
+        await tap(4); print('L1 start', await pg.evaluate("S.pos")); assert await pg.evaluate("S.pos") < 0.001
+        # D-pad right/left change speed
+        sp = await pg.evaluate("S.settings.speed"); await tap(15); sp2 = await pg.evaluate("S.settings.speed"); await tap(14)
+        print('speed', sp, '->', sp2, '->', await pg.evaluate("S.settings.speed")); assert sp2 == sp + 0.5
+        # D-pad down past the last paragraph moves on to the next block (the live window)
+        await tap(5)
+        await tap(13); await pg.wait_for_timeout(1200)
         print('current type', await pg.evaluate("S.blocks[S.current].type"))
         await pg.screenshot(path=str(ROOT/'tests'/'out'/'c3.png')); await tp.screenshot(path=str(ROOT/'tests'/'out'/'t3.png'))
         print(errs); await b.close()
