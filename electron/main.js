@@ -55,6 +55,12 @@ function createControl() {
     setTimeout(() => { if (externalDisplay() && win && !win.isDestroyed() && !win.isFullScreen()) sendDisplayToExternal(); }, 800);
   });
 
+  control.on('close', e => {
+    if (triggersReset) return;
+    e.preventDefault(); triggersReset = true;
+    Promise.race([control.webContents.executeJavaScript('window.__resetTriggers ? window.__resetTriggers() : null', true), new Promise(r => setTimeout(r, 400))])
+      .catch(() => {}).finally(() => { if (control && !control.isDestroyed()) control.destroy(); });
+  });
   control.on('closed', () => { control = null; app.quit(); });
 }
 
@@ -108,6 +114,19 @@ function setupCapture() {
   }, { useSystemPicker: true }); // macOS 15+: use Apple's own picker; older macOS falls back to the picker above
 }
 
+/* ---------- DualSense over HID (adaptive triggers) ---------- */
+const SONY = 0x054c;
+function setupHID() {
+  const ses = session.defaultSession;
+  // Let the page talk to Sony controllers without a browser-style chooser.
+  ses.setDevicePermissionHandler(d => d.deviceType === 'hid' && d.device && d.device.vendorId === SONY);
+  ses.on('select-hid-device', (event, details, callback) => {
+    event.preventDefault();
+    const d = details.deviceList.find(x => x.vendorId === SONY);
+    callback(d ? d.deviceId : '');
+  });
+}
+
 /* ---------- menu ---------- */
 function buildMenu() {
   const isMac = process.platform === 'darwin';
@@ -136,7 +155,20 @@ app.on('second-instance', () => { if (control) { if (control.isMinimized()) cont
 app.whenReady().then(() => {
   buildMenu();
   setupCapture();
+  setupHID();
   createControl();
   screen.on('display-added', () => { if (display && !display.isDestroyed() && !display.isFullScreen()) setTimeout(sendDisplayToExternal, 1000); });
+});
+// Put the trigger motors back to normal before quitting.
+let triggersReset = false;
+app.on('before-quit', e => {
+  if (triggersReset || !control || control.isDestroyed()) return;
+  e.preventDefault();
+  triggersReset = true;
+  const done = () => app.quit();
+  Promise.race([
+    control.webContents.executeJavaScript('window.__resetTriggers ? window.__resetTriggers() : null', true),
+    new Promise(r => setTimeout(r, 400))
+  ]).catch(() => {}).finally(done);
 });
 app.on('window-all-closed', () => app.quit());

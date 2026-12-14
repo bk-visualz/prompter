@@ -110,7 +110,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const S = {
   blocks: [], decks: {}, current: 0, edit: 0, pos: 0, playing: false,
-  settings: { font: 6, lh: 1.35, margin: 8, cueAt: 0.3, mirror: false, flip: false, rotate: 0, cue: true, speed: 3, align: 'left', color: '#ffffff', caps: false }
+  settings: { font: 6, lh: 1.35, margin: 8, cueAt: 0.3, mirror: false, flip: false, rotate: 0, cue: true, speed: 3, align: 'left', color: '#ffffff', caps: false, trigFeel: 'light' }
 };
 
 /* ---------- bundled libraries (inlined so everything works offline) ---------- */
@@ -288,7 +288,7 @@ function talentInit() {
   const fstate = () => send({ t: 'tfocus', v: document.hasFocus() });
   window.addEventListener('focus', fstate); window.addEventListener('blur', fstate); setInterval(fstate, 2000);
   const padLoop = () => {
-    if (document.hasFocus()) { const p = getPad(); if (p) send({ t: 'pad', b: p.b, y: p.y }); }
+    if (document.hasFocus()) { const p = getPad(); if (p) send({ t: 'pad', p }); }
     requestAnimationFrame(padLoop);
   };
   requestAnimationFrame(padLoop);
@@ -306,7 +306,8 @@ function getPad() {
   const pads = navigator.getGamepads ? [...navigator.getGamepads()] : [];
   const p = pads.find(x => x && x.connected && x.buttons.length >= 16);
   if (!p) return null;
-  return { id: p.id, b: p.buttons.map(x => x.pressed), y: p.axes[1] || 0 };
+  const tv = i => (p.buttons[i] ? (p.buttons[i].value || (p.buttons[i].pressed ? 1 : 0)) : 0);
+  return { id: p.id, b: p.buttons.map(x => x.pressed), y: p.axes[1] || 0, l2: tv(6), r2: tv(7) };
 }
 
 /* ======================= CONTROL WINDOW ======================= */
@@ -362,7 +363,7 @@ function controlMsg(m) {
   else if (m.t === 'key') handleKey(m.key, m.shift);
   else if (m.t === 'nudge') nudge(m.d);
   else if (m.t === 'tfocus') talentFocused = m.v;
-  else if (m.t === 'pad' && talentFocused) { padSeen = performance.now(); setPadUI(true); processPad(m.b, m.y, padDt()); }
+  else if (m.t === 'pad' && talentFocused) { padSeen = performance.now(); setPadUI(true, m.p.id); processPad(m.p); }
 }
 
 function curIsScript() { const b = S.blocks[S.current]; return b && b.type === 'script'; }
@@ -383,14 +384,14 @@ function handleKey(k, shift) {
 }
 /* --- main clock: runs from this window's animation frames AND the display window's heartbeat,
        so it keeps going when this window is hidden behind PowerPoint --- */
-let lastStep = performance.now(), talentFocused = false, padSeen = 0, lastPadT = performance.now();
+let lastStep = performance.now(), talentFocused = false, padSeen = 0;
 function step() {
   const now = performance.now(), dt = (now - lastStep) / 1000;
   if (dt < 0.012) return;
   lastStep = now;
   const d = Math.min(0.1, dt);
-  if (!talentFocused) { const p = getPad(); if (p) { padSeen = now; processPad(p.b, p.y, padDt()); } }
-  setPadUI(now - padSeen < 1500);
+  if (!talentFocused) { const p = getPad(); if (p) { padSeen = now; setPadUI(true, p.id); processPad(p); } }
+  if (now - padSeen >= 1500) setPadUI(false);
   let moved = false;
   if (S.playing) {
     S.pos += S.settings.speed * 0.012 * d;
@@ -398,18 +399,18 @@ function step() {
     if (S.pos >= m) { S.pos = m; setPlaying(false); }
     moved = true;
   }
-  if (stickV) { if (curIsScript()) { S.pos = clamp(S.pos + stickV * d, 0, maxPos()); moved = true; } }
+  const manualV = stickV + pedalV;
+  if (manualV) { if (curIsScript()) { S.pos = clamp(S.pos + manualV * d, 0, maxPos()); moved = true; } }
   if (moved) { position(pv); sendPos(); }
   pumpCapture(now);
 }
 function loop() { step(); requestAnimationFrame(loop); }
-function padDt() { const n = performance.now(), d = Math.min(0.1, (n - lastPadT) / 1000); lastPadT = n; return d; }
 
 /* --- PS4 controller (standard mapping) --- */
 // 0 ✕  1 ○  2 □  3 △  4 L1  5 R1  6 L2  7 R2  8 Share  9 Options  12 ↑  13 ↓  14 ←  15 →
-let padPrev = [], stickV = 0, padUIState = null;
-function processPad(b, y, dt) {
-  const edge = i => b[i] && !padPrev[i];
+let padPrev = [], stickV = 0, pedalV = 0, padUIState = null, padName = '';
+function processPad(p) {
+  const b = p.b, edge = i => b[i] && !padPrev[i];
   if (edge(0)) handleKey(' ');
   if (edge(5)) handleKey('PageDown');
   if (edge(4)) handleKey('PageUp');
@@ -420,10 +421,102 @@ function processPad(b, y, dt) {
   if (edge(3)) handleKey('Home');
   if (edge(1)) setPlaying(false);
   padPrev = b.slice();
-  const dz = 0.15, a = Math.abs(y);
-  stickV = a < dz ? 0 : Math.sign(y) * Math.pow((a - dz) / (1 - dz), 2) * 0.9; // up to ~0.9 screen-widths/sec
+  stickV = stickSpeed(p.y);
+  pedalV = pedalSpeed(p.r2) - pedalSpeed(p.l2); // R2 = forward/down, L2 = reverse/up
 }
-function setPadUI(on) { if (padUIState === on) return; padUIState = on; const el = $('#pad'); if (el) { el.classList.toggle('on', on); el.lastChild.textContent = on ? 'Controller' : 'No controller'; } if (!on) stickV = 0; }
+// Left stick: up to ~0.9 screen-widths/sec, squared curve for fine control near centre.
+function stickSpeed(y) { const dz = 0.15, a = Math.abs(y || 0); return a < dz ? 0 : Math.sign(y) * Math.pow((a - dz) / (1 - dz), 2) * 0.9; }
+// L2/R2 pedals: analog 0..1, small deadzone, gentle curve, up to ~1.2 screen-widths/sec at full press.
+function pedalSpeed(t) { const dz = 0.06; t = t || 0; return t < dz ? 0 : Math.pow((t - dz) / (1 - dz), 1.6) * 1.2; }
+function padLabel(id) {
+  id = id || '';
+  if (/dualsense|0ce6|0df2/i.test(id)) return 'DualSense';
+  if (/dualshock|wireless controller|05c4|09cc/i.test(id)) return 'DualShock';
+  return 'Controller';
+}
+function setPadUI(on, id) {
+  const name = on ? padLabel(id) : '';
+  if (padUIState === on && padName === name) return;
+  padUIState = on; if (on) padName = name;
+  const el = $('#pad'); if (el) { el.classList.toggle('on', on); el.lastChild.textContent = on ? padName : 'No controller'; }
+  if (!on) { stickV = 0; pedalV = 0; }
+}
+
+/* --- DualSense adaptive triggers (WebHID) ---
+   The Gamepad API can read the triggers but can't drive their motors, so we talk to the
+   controller directly over HID. Output report layouts follow the Linux hid-playstation driver:
+   USB = report 0x02 (62 data bytes); Bluetooth = report 0x31 (77 data bytes, seq/tag header, CRC32).
+   Trigger effects sit in the shared 47-byte block: right at offset 10, left at 21 (11 bytes each). */
+const SONY = 0x054c, DS_PIDS = [0x0ce6, 0x0df2]; // DualSense, DualSense Edge
+const DS = { dev: null, bt: false, seq: 0, err: '' };
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+// Pedal feel: resistance per zone along the pull (10 zones, strength 1-8), building toward the end like a gas pedal.
+const TRIGGER_FEELS = { light: [1, 1, 1, 2, 2, 3, 3, 4, 4, 5], firm: [2, 2, 3, 3, 4, 5, 6, 7, 8, 8] };
+function triggerEffect(feel) {
+  const e = new Uint8Array(11);
+  const zones = TRIGGER_FEELS[feel];
+  if (!zones) { e[0] = 0x05; return e; } // effect "off"
+  let active = 0, force = 0;
+  zones.forEach((st, i) => { if (st > 0) { force = (force | (((st - 1) & 7) << (3 * i))) >>> 0; active |= 1 << i; } });
+  e[0] = 0x21; // multi-position feedback
+  e[1] = active & 0xff; e[2] = (active >> 8) & 0xff;
+  e[3] = force & 0xff; e[4] = (force >>> 8) & 0xff; e[5] = (force >>> 16) & 0xff; e[6] = (force >>> 24) & 0xff;
+  return e;
+}
+function dsReport(bt, seq, right, left) {
+  const common = new Uint8Array(47);
+  common[0] = 0x04 | 0x08; // valid_flag0: right + left trigger effects
+  common.set(right, 10); common.set(left, 21);
+  if (!bt) { const d = new Uint8Array(62); d.set(common, 0); return { id: 0x02, data: d }; }
+  const d = new Uint8Array(77);
+  d[0] = (seq & 0x0f) << 4; d[1] = 0x10; d.set(common, 2);
+  const crcIn = new Uint8Array(75); crcIn[0] = 0xA2; crcIn[1] = 0x31; crcIn.set(d.subarray(0, 73), 2);
+  const c = crc32(crcIn);
+  d[73] = c & 0xff; d[74] = (c >>> 8) & 0xff; d[75] = (c >>> 16) & 0xff; d[76] = (c >>> 24) & 0xff;
+  return { id: 0x31, data: d };
+}
+const isDS = d => d && d.vendorId === SONY && DS_PIDS.includes(d.productId) && (d.collections || []).some(c => (c.outputReports || []).length);
+async function sendTriggers(feel) {
+  if (!DS.dev) return;
+  const eff = triggerEffect(feel), r = dsReport(DS.bt, DS.seq++, eff, eff);
+  await DS.dev.sendReport(r.id, r.data);
+}
+async function applyTriggers() {
+  if (!DS.dev) return hidUI();
+  try { await sendTriggers(S.settings.trigFeel); DS.err = ''; } catch (e) { DS.err = 'Couldn’t set triggers'; console.error(e); }
+  hidUI();
+}
+async function hidConnect(dev) {
+  if (!dev.opened) await dev.open();
+  DS.dev = dev;
+  DS.bt = dev.collections.some(c => (c.outputReports || []).some(r => r.reportId === 0x31));
+  await applyTriggers();
+}
+async function hidInit() {
+  if (!navigator.hid) return hidUI();
+  navigator.hid.addEventListener('connect', e => { if (!DS.dev && isDS(e.device)) hidConnect(e.device).catch(err => { DS.err = err.message; hidUI(); }); });
+  navigator.hid.addEventListener('disconnect', e => { if (e.device === DS.dev) { DS.dev = null; hidUI(); } });
+  try { const d = (await navigator.hid.getDevices()).find(isDS); if (d) await hidConnect(d); } catch (e) { DS.err = e.message; }
+  hidUI();
+}
+async function hidRequest() {
+  try {
+    const list = await navigator.hid.requestDevice({ filters: DS_PIDS.map(productId => ({ vendorId: SONY, productId })) });
+    const d = list.find(isDS) || list[0];
+    if (d) await hidConnect(d); else status('No DualSense found — connect it and try again');
+  } catch (e) { status('Couldn’t connect to the controller'); }
+}
+function hidUI() {
+  const el = $('#hidStatus'), btn = $('#hidConnect'); if (!el) return;
+  if (!navigator.hid) { el.textContent = 'Adaptive triggers need the Prompter Mac app.'; btn.style.display = 'none'; return; }
+  btn.style.display = DS.dev ? 'none' : '';
+  el.textContent = DS.err ? DS.err : DS.dev ? 'DualSense triggers ' + (S.settings.trigFeel === 'off' ? 'off' : 'on') + ' · ' + (DS.bt ? 'Bluetooth' : 'USB') : 'No DualSense connected for adaptive triggers.';
+}
+// Release the triggers when the app closes so the controller feels normal elsewhere.
+window.__resetTriggers = () => DS.dev ? sendTriggers('off').catch(() => {}) : Promise.resolve();
+window.addEventListener('beforeunload', () => { window.__resetTriggers(); });
+window.__dsReport = (bt, seq, feel) => Array.from(dsReport(bt, seq, triggerEffect(feel), triggerEffect(feel)).data);
 
 /* --- Live window capture (PowerPoint slideshow etc.) --- */
 const cap = { stream: null, video: null, awaiting: false, lastSend: 0, lastDraw: 0 };
@@ -751,6 +844,7 @@ const FIELDS = [
 function syncForm() {
   FIELDS.forEach(([k, , , , , fmt]) => { $('#f_' + k).value = S.settings[k]; $('#v_' + k).textContent = fmt(+S.settings[k]); });
   ['mirror', 'flip', 'cue', 'caps'].forEach(k => $('#' + k).classList.toggle('on', !!S.settings[k]));
+  if ($('#trigFeel')) $('#trigFeel').value = S.settings.trigFeel || 'light';
   $('#rotate').value = S.settings.rotate; $('#align').value = S.settings.align; $('#color').value = S.settings.color;
   $('#spd').textContent = S.settings.speed.toFixed(1);
 }
@@ -791,10 +885,14 @@ async function controlInit() {
         <label>Align</label><select id="align"><option value="left">Left</option><option value="center">Center</option></select><span></span>
         <label>Text colour</label><select id="color"><option value="#ffffff">White</option><option value="#ffe14d">Yellow</option><option value="#7dffb0">Green</option></select><span></span>
       </div>
+      <div class="form">
+        <label>Trigger feel</label><select id="trigFeel"><option value="off">Off</option><option value="light">Light</option><option value="firm">Firm</option></select><button id="hidConnect" style="padding:3px 6px;font-size:11px">Connect</button>
+      </div>
+      <div class="hint" id="hidStatus"></div>
       <div class="keys">
         <kbd>Space</kbd> play / pause · <kbd>↑</kbd><kbd>↓</kbd> speed · <kbd>Shift</kbd>+<kbd>↑</kbd><kbd>↓</kbd> nudge<br>
         <kbd>←</kbd><kbd>→</kbd> or <kbd>PgUp</kbd><kbd>PgDn</kbd> prev / next block · <kbd>R</kbd> top<br>
-        <b style="color:var(--text)">PS4:</b> left stick scrolls · ✕ play/pause · ○ stop · R1/L1 or D-pad ←→ next/prev · D-pad ↑↓ speed · △ top<br>
+        <b style="color:var(--text)">PS4 / PS5:</b> R2 pedal forward · L2 pedal back · left stick scrolls · ✕ play/pause · ○ stop · R1/L1 or D-pad ←→ next/prev · D-pad ↑↓ speed · △ top<br>
         Keys work in either window, so a pedal or clicker can drive it. Scroll wheel on the preview nudges. <span style="opacity:.8">[Square brackets]</span> in a script show as dimmed notes.
       </div>
     </div>
@@ -814,6 +912,8 @@ async function controlInit() {
   $('#align').onchange = e => { S.settings.align = e.target.value; settingsChanged(); };
   $('#color').onchange = e => { S.settings.color = e.target.value; settingsChanged(); };
   $('#openT').onclick = openTalent;
+  $('#trigFeel').onchange = e => { S.settings.trigFeel = e.target.value; save(); applyTriggers(); };
+  $('#hidConnect').onclick = hidRequest;
   $('#play').onclick = () => setPlaying(!S.playing);
   $('#prev').onclick = () => cue(S.current - 1);
   $('#next').onclick = () => cue(S.current + 1);
@@ -839,6 +939,7 @@ async function controlInit() {
 
   syncForm(); renderRundown(); renderEditor(); layout(pv);
   sendFull();
+  hidInit();
   requestAnimationFrame(loop);
 }
 
