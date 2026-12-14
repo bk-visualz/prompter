@@ -1,5 +1,6 @@
 # Prompter
 
+[Download Prompter v1.2.0](https://github.com/bk-visualz/prompter/releases/download/v1.2.0/Prompter-mac.dmg) 
 Offline teleprompter for Mac + iPad (wired Sidecar). Scripts, slides, Word/PDF/PowerPoint import,
 a live PowerPoint window with animations, mirror/flip/rotate, and PS4/PS5 controller support with
 L2/R2 pedals and DualSense adaptive triggers.
