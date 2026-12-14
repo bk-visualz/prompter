@@ -23,14 +23,16 @@ src/prompter.src.html   The whole app: UI, logic and CSS in one file. Edit this.
 scripts/build-html.py   Inlines libraries (base64) → build/prompter.html (+ copy to electron/)
 electron/               Mac wrapper: main.js, window picker, icon
 scripts/package-mac.sh  → dist/Prompter-mac.dmg (macOS only) + .zip, arm64, ad-hoc signed
-.github/workflows/release.yml  tests on Ubuntu, then builds on macos-14 and publishes a Release for v* tags
+.github/workflows/release.yml  on every push to main: tests on Ubuntu; if the version is new, builds on macos-14 and publishes Release vX.Y.Z
 tests/                  Playwright smoke tests + fixtures (docx/pdf/pptx)
 ```
 Commands: `npm install`, `npm run build`, `npm start` (runs the Mac app locally), `npm test`,
 `npm run package:mac`. The tests need Python Playwright (`pip install playwright && playwright install chromium`).
 
-**Releasing:** bump `version` in `package.json` *and* `electron/package.json`, commit, then
-`git tag vX.Y.Z && git push --tags`. CI publishes the Release with the DMG and zip. The colleague downloads from Releases.
+**Releasing:** bump `version` in `package.json` *and* `electron/package.json` (CI fails if they differ),
+commit, and push to `main`. CI notices there's no Release for that version yet, builds the app and publishes
+Release `vX.Y.Z` with the DMG and zip. No tags needed. The colleague downloads from Releases. Pushes without a
+version bump only run the tests.
 
 ## Architecture (src/prompter.src.html)
 - One HTML file runs in two modes. In **control** mode (default) it's the operator UI. With `#talent`

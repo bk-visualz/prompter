@@ -5,7 +5,7 @@ a live PowerPoint window with animations, mirror/flip/rotate, and PS4/PS5 contro
 L2/R2 pedals and DualSense adaptive triggers.
 
 ## Download
-Grab **Prompter-mac.dmg** from the latest release on the Releases page (Apple Silicon Macs).
+Grab **Prompter-mac.dmg** from the [latest release](https://github.com/bk-visualz/prompter/releases/latest) (Apple Silicon Macs).
 1. Open the DMG and drag **Prompter** into Applications.
 2. First launch: System Settings → Privacy & Security → **Open Anyway** (the app isn't notarized by Apple).
    If macOS says it's damaged, run `xattr -cr /Applications/Prompter.app` in Terminal.
@@ -30,5 +30,5 @@ npm start            # run the app
 npm test             # smoke tests (needs: pip install playwright && playwright install chromium)
 npm run package:mac  # → dist/Prompter-mac.dmg + .zip
 ```
-Release: bump the version in `package.json` and `electron/package.json`, then `git tag v1.2.0 && git push --tags`.
-GitHub Actions builds the app and attaches it to the release. See `CLAUDE.md` for architecture and decisions.
+Release: bump the version in `package.json` and `electron/package.json`, then push to `main`.
+GitHub Actions builds the app and publishes it as a new release. See `CLAUDE.md` for architecture and decisions.
